@@ -93,6 +93,8 @@ resource "google_cloud_run_v2_service" "gcs_proxy" {
           cpu    = var.proxy_resources.cpu
           memory = var.proxy_resources.memory
         }
+        # null (the default) leaves it unset, as before.
+        cpu_idle = var.proxy_resources.cpu_idle
       }
 
       ports {
@@ -115,6 +117,12 @@ resource "google_cloud_run_v2_service" "gcs_proxy" {
   }
 
   labels = local.labels
+
+  # gcloud stamps client/client_version on the service whenever it is changed with `gcloud run`.
+  # They are metadata only; without this, every plan after such a change would try to clear them.
+  lifecycle {
+    ignore_changes = [client, client_version]
+  }
 
   depends_on = [
     google_project_service.services,

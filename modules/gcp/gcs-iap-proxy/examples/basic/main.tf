@@ -32,8 +32,9 @@ module "gcs_iap_proxy" {
   enable_services = true
 
   proxy_resources = {
-    cpu    = "1000m"
-    memory = "512Mi"
+    cpu      = "1000m"
+    memory   = "512Mi"
+    cpu_idle = true # CPU only while handling requests (optional)
   }
 
   proxy_environment_variables = {

@@ -45,10 +45,11 @@ variable "application_title" {
 }
 
 variable "proxy_resources" {
-  description = "Resource limits for the Cloud Run proxy service"
+  description = "Resources for the Cloud Run proxy container: CPU and memory limits, and cpu_idle (true = CPU is allocated only while a request is handled; null leaves it unset)"
   type = object({
-    cpu    = optional(string, "1000m")
-    memory = optional(string, "512Mi")
+    cpu      = optional(string, "1000m")
+    memory   = optional(string, "512Mi")
+    cpu_idle = optional(bool)
   })
   default = {}
 }

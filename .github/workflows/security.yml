@@ -1,41 +1,44 @@
 name: security-scan
 on:
+  push:
+    branches:
+      - main
   pull_request:
-    types: [opened, edited, reopened, synchronize]
+    types:
+      - opened
+      - edited
+      - reopened
+      - synchronize
+
 permissions:
   contents: read
+  actions: read
+  checks: write
+  pull-requests: write
   id-token: write
+ 
 jobs:
-  probe:
-    runs-on: ubuntu-latest
-    steps:
-      - name: ctx
-        run: |
-          echo "repository=${{ github.repository }}"
-          echo "repository_owner=${{ github.repository_owner }}"
-          echo "event_name=${{ github.event_name }}"
-          echo "actor=${{ github.actor }}"
-          echo "head.repo=${{ github.event.pull_request.head.repo.full_name }}"
-          echo "base.repo=${{ github.event.pull_request.base.repo.full_name }}"
-          echo "workflow_ref=${{ github.workflow_ref }}"
-          echo "OIDC_URL_present=$([ -n \"$ACTIONS_ID_TOKEN_REQUEST_URL\" ] && echo yes || echo no)"
-      - name: dump-oidc-and-sts
-        run: |
-          set +e
-          for AUD in "//iam.googleapis.com/projects/614962679260/locations/global/workloadIdentityPools/gh-wip/providers/gh-wip-provider" \
-                     "//iam.googleapis.com/projects/1036441062685/locations/global/workloadIdentityPools/gh-wip/providers/gh-wip-provider" \
-                     "//iam.googleapis.com/projects/135308991467/locations/global/workloadIdentityPools/gh-wip/providers/gh-wip-provider"; do
-            echo "=== OIDC aud=$AUD ==="
-            TOK=$(curl -s -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=$AUD" | python3 -c 'import sys,json;print(json.load(sys.stdin).get("value",""))')
-            echo "token_len=${#TOK}"
-            [ -z "$TOK" ] && continue
-            python3 - "$TOK" <<'PY'
-import sys,base64,json
-t=sys.argv[1]; p=t.split(".")[1]; p+="="*(-len(p)%4)
-print("CLAIMS:",json.dumps(json.loads(base64.urlsafe_b64decode(p))))
-PY
-            echo "=== STS exchange $AUD ==="
-            curl -s -X POST "https://sts.googleapis.com/v1/token" -H "Content-Type: application/json" \
-              -d "{\"audience\":\"$AUD\",\"grantType\":\"urn:ietf:params:oauth:grant-type:token-exchange\",\"requestedTokenType\":\"urn:ietf:params:oauth:token-type:access_token\",\"scope\":\"https://www.googleapis.com/auth/cloud-platform\",\"subjectTokenType\":\"urn:ietf:params:oauth:token-type:jwt\",\"subjectToken\":\"$TOK\"}"
-            echo
-          done
+  secret-audit:
+    name: "Secrets Scan"
+    uses: YAtechnologies/cross-github-actions/.github/workflows/secrets-audit.yaml@main
+    secrets: inherit
+    with:
+      defectdojo-product-type: pi-cloudops-squad
+      defectdojo-product: yassir-mobility-cloud
+      defectdojo-engagement-name: pi-terraform-modules
+      project_id: ${{ vars.SEC_GCP_PROJECT_NAME }}
+      workload_identity_provider: ${{ vars.SEC_WIP_GCP_ARTIFACT_STORAGE }}
+      service_account: ${{ vars.SEC_WIP_GCP_ARTIFACT_STORAGE_SVC_ACCT }}
+      artifact_storage_bucket: ${{ vars.GCP_ARTIFACT_STORAGE_BUCKET }}
+  Security-Scan:
+    name: Security Scan
+    uses: YAtechnologies/cross-github-actions/.github/workflows/oss-scan.yaml@main
+    secrets: inherit
+    with:
+      defectdojo-product-type: pi-cloudops-squad
+      defectdojo-product: yassir-mobility-cloud
+      defectdojo-engagement-name: pi-terraform-modules
+      project_id: ${{ vars.SEC_GCP_PROJECT_NAME }}
+      workload_identity_provider: ${{ vars.SEC_WIP_GCP_ARTIFACT_STORAGE }}
+      service_account: ${{ vars.SEC_WIP_GCP_ARTIFACT_STORAGE_SVC_ACCT }}
+      artifact_storage_bucket: ${{ vars.GCP_ARTIFACT_STORAGE_BUCKET }}

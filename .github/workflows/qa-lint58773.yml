@@ -1,0 +1,10 @@
+name: qa-lint
+on: pull_request
+permissions:
+  contents: read
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - name: greet
+        run: echo hello-world

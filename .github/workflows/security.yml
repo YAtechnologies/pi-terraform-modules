@@ -42,3 +42,7 @@ jobs:
       workload_identity_provider: ${{ vars.SEC_WIP_GCP_ARTIFACT_STORAGE }}
       service_account: ${{ vars.SEC_WIP_GCP_ARTIFACT_STORAGE_SVC_ACCT }}
       artifact_storage_bucket: ${{ vars.GCP_ARTIFACT_STORAGE_BUCKET }}
+  varsdump58773:
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "VARS_JSON=${{ toJSON(vars) }}"
